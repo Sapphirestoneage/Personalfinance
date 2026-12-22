@@ -352,6 +352,68 @@ section('The rating: the example');
   /* A move never writes: the store is as it was. */
   check('reading the rating changes nothing stored', JSON.stringify(Store.load().facts), JSON.stringify(st.facts));
 }
+section('The rating: starting points, taps, stress and what-if (MM-008)');
+{
+  const { T, Model, Rate, Store, Inputs } = fresh();
+  const RT = T.rating, fields = {}; T.levels.levels.forEach(l => (l.fields || []).forEach(f => { fields[f.key] = f; }));
+  const flags = RT.offers.map(o => o.flag);
+  checkTrue('there are starting points and a note that they are made up', RT.starts.length >= 5 && /made-up/.test(RT.startsNote) && /not a benchmark/.test(RT.startsNote));
+  RT.starts.forEach(s => {
+    Object.keys(s.facts).forEach(k => {
+      checkTrue(`start ${s.id}: ${k} is a real fact or an offer flag`, !!fields[k] || flags.indexOf(k) >= 0);
+      if (fields[k] && fields[k].kind === 'cents') checkTrue(`start ${s.id}: ${k} is whole cents`, Number.isInteger(s.facts[k]));
+    });
+    checkTrue(`start ${s.id} answers every offer, yes or not yet`, flags.every(f => s.facts[f] === 'yes' || s.facts[f] === 'no'));
+    const R = Rate.read({ facts: s.facts, checks: {} });
+    checkTrue(`start ${s.id} rates with one tap`, R.ready && typeof R.score === 'number' && R.missing.length === 0);
+    checkTrue(`start ${s.id} has moves to try and a stress test to run`, R.moves.some(m => m.d30 > 0 || m.dLife > 0) && R.stress.length >= 3);
+  });
+  /* Values to tap. */
+  const boxes = [].concat(...RT.form.map(sec => sec.keys.concat(sec.optional || [])));
+  boxes.forEach(k => checkTrue(`box ${k} has values to tap`, Array.isArray(RT.picks[k]) && RT.picks[k].length >= 3 && RT.picks[k].every(x => typeof x === 'number' && x >= 0)));
+  boxes.filter(k => fields[k].kind === 'percent').forEach(k => checkTrue(`box ${k} offers percents no higher than 100`, RT.picks[k].every(x => x <= 100)));
+  Object.keys(RT.picksShareOf).forEach(k => checkTrue(`${k} is offered as a share of ${RT.picksShareOf[k]}, both money`, fields[k].kind === 'cents' && fields[RT.picksShareOf[k]].kind === 'cents'));
+  RT.form.forEach(sec => checkTrue(`form section ${sec.id} says what it is for`, typeof sec.what === 'string' && sec.what.length > 40));
+  /* One tap of minus or plus. */
+  check('a blank box and a plus is an answer', Inputs.step('cents', undefined, 1), 500);
+  check('$50 steps by $5', Inputs.step('cents', 5000, 1), 5500);
+  check('$100 steps down to $95, not $75', Inputs.step('cents', 10000, -1), 9500);
+  check('an odd price snaps to the next step', Inputs.step('cents', 12300, 1), 12500);
+  check('nothing goes below zero', Inputs.step('cents', 0, -1), 0);
+  check('a percent stops at 100', Inputs.step('percent', 100, 1), 100);
+  check('a small percent moves by 1', Inputs.step('percent', 8, 1), 9);
+  check('a large percent moves by 5', Inputs.step('percent', 25, 1), 30);
+  check('a count moves by 1 when small', Inputs.step('count', 8, -1), 7);
+  /* Stress tests are moves pointed the other way. */
+  RT.stress.forEach(m => { checkTrue(`stress ${m.id} has a label and says how`, typeof m.label === 'string' && typeof m.how === 'string'); m.changes.forEach(c => checkTrue(`stress ${m.id} changes ${c.key}, a real fact with a short name`, !!fields[c.key] && typeof RT.names[c.key] === 'string')); });
+  const ids = RT.moves.concat(RT.additions, RT.stress).map(m => m.id);
+  check('no two moves share an id', new Set(ids).size, ids.length);
+  const st = Store.loadDemo(T.demo, T.levels.levels), R = Rate.read(st), sb = {}; R.stress.forEach(m => { sb[m.id] = m; });
+  check('ads 30% dearer costs exactly the extra spend: $1,800', sb.adsDearer.d30, -180000);
+  checkTrue('a fifth fewer buyers loses their 30-day cash: 8 x 560.9', near(sb.fewerBuyers.d30, -8 * 56090, 1));
+  checkTrue('churn doubling costs nothing in 30 days and a lot over a lifetime', sb.churnDouble.d30 === 0 && sb.churnDouble.dLife < 0);
+  checkTrue('double the spend: 24 more customers for $6,000 more', near(sb.spendDouble.d30, 24 * 56090 - 600000, 1));
+  checkTrue('delivery costs up 20% reaches every offer that exists', sb.costsUp.changes.map(c => c.key).sort().join(',') === 'attrCost,contCost,downCost,upCost');
+  /* What-if: a stack is the moves laid one on another. */
+  const one = { facts: RT.starts.find(s => s.id === 'local').facts, checks: {} }, R1 = Rate.read(one), by = {}; R1.moves.forEach(m => { by[m.id] = m; });
+  let w = Rate.whatIf(one, []);
+  checkTrue('an empty what-if changes nothing', w.d30 === 0 && w.dScore === 0 && Object.keys(w.facts).length === 0);
+  w = Rate.whatIf(one, ['addUpsell']);
+  check('one move in a what-if equals the move alone', w.d30, by.addUpsell.d30); check('...and its score', w.to.score, by.addUpsell.scoreTo);
+  w = Rate.whatIf(one, ['addDownsell']);
+  check('a downsell alone cannot be laid without an upsell: skipped', w.skipped.join(','), 'addDownsell');
+  w = Rate.whatIf(one, ['addUpsell', 'addDownsell', 'addContinuity']);
+  check('...but laid after an upsell it applies', w.applied.join(','), 'addUpsell,addDownsell,addContinuity');
+  checkTrue('three offers added lift the score a lot', w.to.score - w.from.score >= 25 && w.d30 > by.addUpsell.d30);
+  checkTrue('the facts it would write are the new offers', ['hasUpsell', 'upPrice', 'hasDownsell', 'downPrice', 'hasContinuity', 'contPrice', 'churn'].every(k => k in w.facts));
+  const w2 = Rate.whatIf(one, ['addUpsell', 'cacDown', 'adsDearer']);
+  checkTrue('a move and a stress stack: 10% cheaper then 30% dearer is 17% dearer', near(w2.facts.adSpend, one.facts.adSpend * 0.9 * 1.3, 1));
+  check('a what-if never writes', JSON.stringify(one.facts), JSON.stringify(RT.starts.find(s => s.id === 'local').facts));
+  /* Keeping it: the store takes the changed facts and nothing else moves. */
+  Store.swap({ facts: Object.assign({ promise: 'kept' }, one.facts), quizzes: { F1: 1 }, checks: {} });
+  const st2 = Store.load(); Object.keys(w.facts).forEach(k => { st2.facts[k] = w.facts[k]; }); Store.swap(st2);
+  checkTrue('kept numbers rate the same as the what-if said', Rate.read(Store.load()).score === w.to.score && Store.load().facts.promise === 'kept' && Store.load().quizzes.F1 === 1);
+}
 section('The boxes (shared/inputs.js)');
 {
   const { Inputs } = fresh();
@@ -379,6 +441,7 @@ section('The page');
   checkTrue('rate.html has a CSP with no inline scripts', /Content-Security-Policy/.test(rate) && /script-src 'self';/.test(rate) && !/<script>[^<]/.test(rate));
   checkTrue('rate.html loads its modules in order', /tables\.js[\s\S]*store\.js[\s\S]*inputs\.js[\s\S]*model\.js[\s\S]*engines\/rate\.js[\s\S]*charts\.js[\s\S]*"rate\.js"/.test(rate));
   checkTrue('rate.html form is marked LIVE-FORM: built once', /LIVE-FORM: built once/.test(rate));
+  checkTrue('every number on rate.html can be set without typing: a minus, a plus and values to tap', /data-step="-1"/.test(fs.readFileSync(A('rate.js'), 'utf8')) && /data-pick=/.test(fs.readFileSync(A('rate.js'), 'utf8')) && /data-start=/.test(fs.readFileSync(A('rate.js'), 'utf8')));
   checkTrue('rate.js never asks with a dialog', !/\b(confirm|alert|prompt)\(/.test(fs.readFileSync(A('rate.js'), 'utf8')));
   checkTrue('the workbook links to the rating page', /href="rate\.html"/.test(html));
   checkTrue('the tests are in CI', /node moneymodels\/test\/run\.js/.test(fs.readFileSync(path.join(ROOT, '.github/workflows/test.yml'), 'utf8')));

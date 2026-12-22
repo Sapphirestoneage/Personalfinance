@@ -76,6 +76,8 @@
     if (!o || o.moneymodelsExport !== 1 || !o.state || o.state.version !== 1) throw new Error('That is not a Money Models file.');
     return save({ version: 1, facts: o.state.facts || {}, quizzes: o.state.quizzes || {}, checks: o.state.checks || {}, updated: null });
   }
+  /* Put a whole state back (a starting point, or an undo). */
+  function swap(state) { return save({ version: 1, facts: Object.assign({}, state.facts), quizzes: Object.assign({}, state.quizzes), checks: JSON.parse(JSON.stringify(state.checks || {})), updated: null }); }
   function hasAnything(state) { state = state || load(); return Object.keys(state.facts).length + Object.keys(state.quizzes).length + Object.keys(state.checks).length > 0; }
-  return { KEY: KEY, blank: blank, load: load, save: save, onChange: onChange, setFact: setFact, setQuiz: setQuiz, setCheck: setCheck, reset: reset, loadDemo: loadDemo, exportJson: exportJson, importJson: importJson, hasAnything: hasAnything };
+  return { KEY: KEY, blank: blank, load: load, save: save, onChange: onChange, setFact: setFact, setQuiz: setQuiz, setCheck: setCheck, reset: reset, swap: swap, loadDemo: loadDemo, exportJson: exportJson, importJson: importJson, hasAnything: hasAnything };
 });

@@ -57,14 +57,20 @@ next). A planet moves out an orbit for every band it finishes.
 
 ## Rate my offer
 
-`rate.html` is the quick way in: a handful of numbers (what a customer costs,
-the first offer, and for the upsell, downsell and continuity either their
-numbers or "Not yet"), and it returns a score out of 100, the five parts the
+`rate.html` is the quick way in, and needs no typing: pick a kind of business
+to load a made-up starting point, then tap each number to match yours (values
+to tap, a minus and a plus; a cost is offered as a share of its price). It asks
+for a handful of numbers (what a customer costs, the first offer, and for the
+upsell, downsell and continuity either their numbers or "Not yet"), and it returns a score out of 100, the five parts the
 score is made of, and every move it can try, ranked by what a month of
 customers would add in the first 30 days or over a lifetime. A move is scored
 by running the same reading again with one thing changed, so the dollars are
 arithmetic on the numbers typed, not a forecast. An offer that does not exist
-is sized on a stated assumption until real numbers replace it. It shares
+is sized on a stated assumption until real numbers replace it. Every move and
+every stress test (ads get dearer, churn doubles, double the spend) has a
+"Try it": ticked ones are laid together into a what-if that shows the score,
+the 30-day ratio and a month of customers before and after, and nothing is
+written until "Make these my numbers". Undo puts the last state back. It shares
 `moneymodels.v1` with the workbook: a number typed in either place is the same
 number. The rules are data (`data/rating.json`); the thresholds are the book's,
 the other targets and weights are this app's and say so.

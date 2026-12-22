@@ -1,11 +1,11 @@
 {
   "id": "moneymodels_rating",
-  "version": "1.0",
+  "version": "1.1",
   "asOf": "2026-12-22",
   "source": "How the Rate my offer page scores a money model and which moves it tries. The thresholds (pay a customer back in 30 days, twice over to self-fund, lifetime gross profit three times the cost of a customer) are the rules of thumb in Alex Hormozi's $100M Money Models. The other targets, the weights and the size of each move are this app's own choices, stated here so they can be argued with and changed.",
   "confidence": "convention",
   "confidenceNote": "A score is a reading aid, not a finding. The dollar figure beside a move is arithmetic on the numbers typed: it says what the move would be worth if it worked, not whether it will. The three 'add an offer' moves run on stated assumptions because no price exists yet; they are illustrations until real numbers replace them.",
-  "note": "Read by moneymodels/engines/rate.js. A measure scores value / target, capped at 1 (lowerIsBetter: target / value). A part's score is the weighted mean of the measures it can compute; an optional measure that is missing drops out and the rest are reweighted. An offer flagged 'no' scores 0 and its numbers count as typed zeros. Money in cents, percents as whole numbers.",
+  "note": "Read by moneymodels/engines/rate.js. A measure scores value / target, capped at 1 (lowerIsBetter: target / value). A part's score is the weighted mean of the measures it can compute; an optional measure that is missing drops out and the rest are reweighted. An offer flagged 'no' scores 0 and its numbers count as typed zeros. Money in cents, percents as whole numbers. `starts` are made-up starting points, one a kind of business, loaded only when picked; they are illustrations to nudge, never benchmarks. `picks` are the values a box offers to tap, in dollars, percents, counts or days; `picksShareOf` offers a cost as a share of its price instead. `stress` are the same kind of move as `moves`, pointed the other way.",
   "core": [
     "adSpend",
     "newCustomers",
@@ -75,7 +75,8 @@
       ],
       "optional": [
         "attrConversion"
-      ]
+      ],
+      "what": "The cost of a customer is everything you spent to get customers in a month, divided by how many you got. Every other number is judged against it."
     },
     {
       "id": "attr",
@@ -84,7 +85,8 @@
       "keys": [
         "attrPrice",
         "attrCost"
-      ]
+      ],
+      "what": "The first offer's job is to turn a stranger into a customer without draining your cash. It does not have to make the money; it has to open the door."
     },
     {
       "id": "up",
@@ -95,7 +97,8 @@
         "upPrice",
         "upCost",
         "upTake"
-      ]
+      ],
+      "what": "An upsell is the next thing a customer needs to get the result faster, asked for right after the first yes. A programme after a workshop, an add-on at checkout."
     },
     {
       "id": "down",
@@ -106,7 +109,8 @@
         "downPrice",
         "downCost",
         "downTake"
-      ]
+      ],
+      "what": "A downsell is the same promise in a smaller form, offered only after a no: a payment plan, a lighter version, a deposit."
     },
     {
       "id": "cont",
@@ -118,7 +122,8 @@
         "contCost",
         "contJoin",
         "churn"
-      ]
+      ],
+      "what": "Continuity is anything they keep paying for: a membership, a subscription, a retainer, refills. It is where most lifetime profit comes from."
     },
     {
       "id": "time",
@@ -129,7 +134,8 @@
         "upWhen",
         "planFirstShare",
         "contFirstDays"
-      ]
+      ],
+      "what": "A payment that lands on day 42 is real money, but it does not help you pay this month's ad bill. The 30-day figure counts only what lands in time."
     }
   ],
   "parts": [
@@ -619,6 +625,451 @@
     "contPrice": "Continuity price",
     "contFirstDays": "Days to the first continuity charge",
     "upWhen": "Days to the upsell",
-    "planFirstShare": "First payment's share of the plan"
-  }
+    "planFirstShare": "First payment's share of the plan",
+    "upCost": "Upsell delivery cost",
+    "downCost": "Downsell delivery cost",
+    "contCost": "Continuity delivery cost"
+  },
+  "starts": [
+    {
+      "id": "coaching",
+      "label": "Coaching or consulting",
+      "blurb": "A workshop first, a programme after.",
+      "facts": {
+        "adSpend": 200000,
+        "newCustomers": 8,
+        "attrPrice": 50000,
+        "attrCost": 5000,
+        "hasUpsell": "yes",
+        "upPrice": 300000,
+        "upCost": 60000,
+        "upTake": 25,
+        "hasDownsell": "no",
+        "hasContinuity": "no"
+      }
+    },
+    {
+      "id": "gym",
+      "label": "Gym or studio",
+      "blurb": "A challenge first, a membership after.",
+      "facts": {
+        "adSpend": 300000,
+        "newCustomers": 30,
+        "attrPrice": 19900,
+        "attrCost": 6000,
+        "hasUpsell": "no",
+        "hasDownsell": "no",
+        "hasContinuity": "yes",
+        "contPrice": 12900,
+        "contCost": 3500,
+        "contJoin": 50,
+        "churn": 8
+      }
+    },
+    {
+      "id": "course",
+      "label": "Online course",
+      "blurb": "A low-priced first buy, a bigger course after.",
+      "facts": {
+        "adSpend": 150000,
+        "newCustomers": 50,
+        "attrPrice": 4900,
+        "attrCost": 300,
+        "hasUpsell": "yes",
+        "upPrice": 29700,
+        "upCost": 1500,
+        "upTake": 12,
+        "hasDownsell": "no",
+        "hasContinuity": "no"
+      }
+    },
+    {
+      "id": "agency",
+      "label": "Agency or service",
+      "blurb": "A paid audit first, a retainer after.",
+      "facts": {
+        "adSpend": 400000,
+        "newCustomers": 4,
+        "attrPrice": 150000,
+        "attrCost": 50000,
+        "hasUpsell": "no",
+        "hasDownsell": "no",
+        "hasContinuity": "yes",
+        "contPrice": 250000,
+        "contCost": 120000,
+        "contJoin": 50,
+        "churn": 10
+      }
+    },
+    {
+      "id": "local",
+      "label": "Local service",
+      "blurb": "A salon, a clinic, a trade: one visit at a time.",
+      "facts": {
+        "adSpend": 120000,
+        "newCustomers": 40,
+        "attrPrice": 8000,
+        "attrCost": 3000,
+        "hasUpsell": "no",
+        "hasDownsell": "no",
+        "hasContinuity": "no"
+      }
+    },
+    {
+      "id": "shop",
+      "label": "Product or online shop",
+      "blurb": "One product, an add-on at checkout.",
+      "facts": {
+        "adSpend": 250000,
+        "newCustomers": 100,
+        "attrPrice": 4500,
+        "attrCost": 2000,
+        "hasUpsell": "yes",
+        "upPrice": 2500,
+        "upCost": 900,
+        "upTake": 20,
+        "hasDownsell": "no",
+        "hasContinuity": "no"
+      }
+    },
+    {
+      "id": "software",
+      "label": "Software subscription",
+      "blurb": "A first month, then every month after.",
+      "facts": {
+        "adSpend": 300000,
+        "newCustomers": 60,
+        "attrPrice": 2900,
+        "attrCost": 400,
+        "hasUpsell": "no",
+        "hasDownsell": "no",
+        "hasContinuity": "yes",
+        "contPrice": 2900,
+        "contCost": 400,
+        "contJoin": 70,
+        "churn": 6
+      }
+    }
+  ],
+  "startsNote": "A made-up starting point, not a benchmark. Tap any number to match yours.",
+  "picks": {
+    "adSpend": [
+      500,
+      1000,
+      2000,
+      3000,
+      5000,
+      10000
+    ],
+    "newCustomers": [
+      5,
+      10,
+      20,
+      40,
+      80,
+      150
+    ],
+    "attrConversion": [
+      5,
+      10,
+      20,
+      30,
+      50
+    ],
+    "attrPrice": [
+      0,
+      50,
+      100,
+      250,
+      500,
+      1000,
+      2500
+    ],
+    "attrCost": [
+      0,
+      10,
+      25,
+      50,
+      100,
+      250
+    ],
+    "upPrice": [
+      250,
+      500,
+      1000,
+      2000,
+      3000,
+      5000,
+      10000
+    ],
+    "upCost": [
+      0,
+      50,
+      100,
+      250,
+      500,
+      1000
+    ],
+    "upTake": [
+      5,
+      10,
+      20,
+      30,
+      40,
+      50
+    ],
+    "downPrice": [
+      100,
+      250,
+      500,
+      1000,
+      2000
+    ],
+    "downCost": [
+      0,
+      50,
+      100,
+      250,
+      500
+    ],
+    "downTake": [
+      10,
+      20,
+      30,
+      40,
+      50
+    ],
+    "contPrice": [
+      29,
+      49,
+      99,
+      149,
+      299,
+      500,
+      1000,
+      2500
+    ],
+    "contCost": [
+      0,
+      10,
+      25,
+      50,
+      100,
+      500
+    ],
+    "contJoin": [
+      20,
+      40,
+      60,
+      80
+    ],
+    "churn": [
+      3,
+      5,
+      8,
+      10,
+      15,
+      20
+    ],
+    "upWhen": [
+      0,
+      3,
+      7,
+      14,
+      30,
+      45
+    ],
+    "planFirstShare": [
+      25,
+      34,
+      50,
+      100
+    ],
+    "contFirstDays": [
+      0,
+      7,
+      14,
+      30,
+      45,
+      60
+    ]
+  },
+  "picksShareOf": {
+    "attrCost": "attrPrice",
+    "upCost": "upPrice",
+    "downCost": "downPrice",
+    "contCost": "contPrice"
+  },
+  "shares": [
+    0,
+    10,
+    20,
+    30,
+    50
+  ],
+  "stress": [
+    {
+      "id": "adsDearer",
+      "label": "Ads get 30% dearer",
+      "how": "The same customers cost 30% more to get.",
+      "changes": [
+        {
+          "key": "adSpend",
+          "op": "mul",
+          "value": 1.3
+        }
+      ],
+      "when": [
+        {
+          "key": "adSpend",
+          "op": ">",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "fewerBuyers",
+      "label": "A fifth fewer leads buy",
+      "how": "Same spend, 20% fewer customers.",
+      "changes": [
+        {
+          "key": "newCustomers",
+          "op": "mul",
+          "value": 0.8
+        }
+      ]
+    },
+    {
+      "id": "spendDouble",
+      "label": "Double the ad spend",
+      "how": "Assumes twice the spend buys 1.6 times the customers: the next customer is always dearer than the last.",
+      "changes": [
+        {
+          "key": "adSpend",
+          "op": "mul",
+          "value": 2
+        },
+        {
+          "key": "newCustomers",
+          "op": "mul",
+          "value": 1.6
+        }
+      ],
+      "when": [
+        {
+          "key": "adSpend",
+          "op": ">",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "upTakeHalf",
+      "needs": "up",
+      "label": "Half as many take the upsell",
+      "how": "The upsell take rate halves.",
+      "changes": [
+        {
+          "key": "upTake",
+          "op": "mul",
+          "value": 0.5
+        }
+      ],
+      "when": [
+        {
+          "key": "upTake",
+          "op": ">",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "churnDouble",
+      "needs": "cont",
+      "label": "Churn doubles",
+      "how": "Twice as many members leave each month.",
+      "changes": [
+        {
+          "key": "churn",
+          "op": "mul",
+          "value": 2,
+          "max": 100
+        }
+      ],
+      "when": [
+        {
+          "key": "churn",
+          "op": ">",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "joinHalf",
+      "needs": "cont",
+      "label": "Half as many join continuity",
+      "how": "The join rate halves.",
+      "changes": [
+        {
+          "key": "contJoin",
+          "op": "mul",
+          "value": 0.5
+        }
+      ],
+      "when": [
+        {
+          "key": "contJoin",
+          "op": ">",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "costsUp",
+      "label": "Delivery costs rise 20%",
+      "how": "Every offer costs a fifth more to deliver.",
+      "changes": [
+        {
+          "key": "attrCost",
+          "op": "mul",
+          "value": 1.2
+        },
+        {
+          "key": "upCost",
+          "op": "mul",
+          "value": 1.2
+        },
+        {
+          "key": "downCost",
+          "op": "mul",
+          "value": 1.2
+        },
+        {
+          "key": "contCost",
+          "op": "mul",
+          "value": 1.2
+        }
+      ],
+      "partial": true
+    },
+    {
+      "id": "priceCut",
+      "label": "You discount the first offer 20%",
+      "how": "A fifth off the first offer's price, same buyers.",
+      "changes": [
+        {
+          "key": "attrPrice",
+          "op": "mul",
+          "value": 0.8
+        }
+      ],
+      "when": [
+        {
+          "key": "attrPrice",
+          "op": ">",
+          "value": 0
+        }
+      ]
+    }
+  ]
 }

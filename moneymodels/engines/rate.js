@@ -8,6 +8,7 @@
      Rate.use(tables)        the rules in data/rating.json
      Rate.read(state)        { ready, missing, score, verdict, figures,
                                parts, moves, fixes, none }
+     Rate.whatIf(state, ids) a stack of moves laid together: from, to, the facts changed
      Rate.field(key)         the level field that asks for a fact
 
    One formula, one function: every money figure comes from engines/model.js
@@ -145,27 +146,59 @@
     return { d30: n.month30 !== null && b.month30 !== null ? Math.round(n.month30 - b.month30) : null, dLife: n.monthLife !== null && b.monthLife !== null ? Math.round(n.monthLife - b.monthLife) : null,
       ratioFrom: b.ratio30, ratioTo: n.ratio30, dScore: next.score !== null && base.score !== null ? next.score - base.score : null, scoreTo: next.score };
   }
+  /* One move laid onto a set of facts. Returns the new facts and what changed, or
+     null when the move does not apply to them. Used for a single move and for a
+     stack of them (whatIf), so both go through the same door. */
+  function lay(def, facts, checks) {
+    var base = evaluate(facts, checks), f2 = {};
+    if (def.assume) {
+      var a = addition(def, base); if (!a) return null; if (a.blocked) return { blocked: a.blocked };
+      Object.keys(facts).forEach(function (k) { if (has(facts[k])) f2[k] = facts[k]; });
+      Object.keys(a.set).forEach(function (k) { f2[k] = a.set[k]; });
+      return { facts: f2, changes: [], set: a.set };
+    }
+    if (def.needs && base.none[def.needs]) return null;
+    /* A change applies when its fact is there and its offer exists. A move marked
+       `partial` runs on whichever of its changes apply; any other needs them all. */
+    var live = def.changes.filter(function (c) { var o = offerOfKey(c.key); return has(base.v[c.key]) && !(o && base.none[o]); });
+    if (!live.length || (!def.partial && live.length < def.changes.length)) return null;
+    if (def.when && !def.when.every(function (r) { return holds(r, base.v); })) return null;
+    Object.keys(facts).forEach(function (k) { if (has(facts[k])) f2[k] = facts[k]; });
+    var changes = live.map(function (c) { f2[c.key] = base.v[c.key]; return applyChange(f2, c); });
+    if (changes.every(function (c) { return c.from === c.to; })) return null;
+    return { facts: f2, changes: changes, set: null };
+  }
+  function offerOfKey(key) { var o = RT.offers.filter(function (x) { return x.keys.indexOf(key) >= 0 || (key in x.none); })[0]; return o ? o.id : null; }
+  function defOf(id) { return RT.moves.concat(RT.additions, RT.stress || []).filter(function (x) { return x.id === id; })[0] || null; }
+  function single(def, kind, facts, checks, base) {
+    var l = lay(def, facts, checks); if (!l) return null;
+    if (l.blocked) return { id: def.id, kind: kind, part: def.part || null, label: def.label, how: def.how, level: def.level || null, changes: [], assumes: null, blocked: l.blocked, d30: null, dLife: null, ratioFrom: null, ratioTo: null, dScore: null, scoreTo: null };
+    var next = evaluate(l.facts, checks), d = delta(base, next);
+    return { id: def.id, kind: kind, part: def.part || null, label: def.label, how: def.how, level: def.level || null, changes: l.changes, assumes: def.assumes || null, set: l.set, d30: d.d30, dLife: d.dLife, ratioFrom: d.ratioFrom, ratioTo: d.ratioTo, dScore: d.dScore, scoreTo: d.scoreTo };
+  }
+  /* A stack of moves, laid one on another in the order given. */
+  function whatIf(state, ids) {
+    var facts = {}, checks = (state && state.checks) || {}, applied = [], skipped = [];
+    Object.keys((state && state.facts) || {}).forEach(function (k) { if (has(state.facts[k])) facts[k] = state.facts[k]; });
+    var base = evaluate(facts, checks);
+    (ids || []).forEach(function (id) {
+      var def = defOf(id), l = def ? lay(def, facts, checks) : null;
+      if (!l || l.blocked) { skipped.push(id); return; }
+      facts = l.facts; applied.push(id);
+    });
+    var next = evaluate(facts, checks), d = delta(base, next), changed = {};
+    Object.keys(facts).forEach(function (k) { if (facts[k] !== ((state && state.facts) || {})[k]) changed[k] = facts[k]; });
+    return { applied: applied, skipped: skipped, ready: base.ready && next.ready, from: { score: base.score, figures: base.figures }, to: { score: next.score, figures: next.figures, verdict: next.ready ? verdict(next.score) : null }, d30: d.d30, dLife: d.dLife, dScore: d.dScore, facts: changed };
+  }
   function moves(facts, checks, base) {
     var out = [];
-    RT.moves.forEach(function (def) {
-      if (def.needs && base.none[def.needs]) return;
-      if (!def.changes.every(function (c) { return has(base.v[c.key]); })) return;
-      if (def.when && !def.when.every(function (r) { return holds(r, base.v); })) return;
-      var f2 = {}; Object.keys(base.v).forEach(function (k) { f2[k] = base.v[k]; });
-      /* The base values already carry an absent offer's zeros; keep its flag so they stay zeros. */
-      var changes = def.changes.map(function (c) { return applyChange(f2, c); });
-      if (changes.every(function (c) { return c.from === c.to; })) return;
-      var next = evaluate(f2, checks), d = delta(base, next);
-      out.push({ id: def.id, kind: 'tune', part: def.part, label: def.label, how: def.how, level: def.level, changes: changes, assumes: null, d30: d.d30, dLife: d.dLife, ratioFrom: d.ratioFrom, ratioTo: d.ratioTo, dScore: d.dScore, scoreTo: d.scoreTo });
-    });
-    RT.additions.forEach(function (def) {
-      var a = addition(def, base); if (!a) return;
-      if (a.blocked) { out.push({ id: def.id, kind: 'add', part: def.part, label: def.label, how: def.how, level: def.level, changes: [], assumes: null, blocked: a.blocked, d30: null, dLife: null, ratioFrom: null, ratioTo: null, dScore: null, scoreTo: null }); return; }
-      var f2 = {}; Object.keys(facts).forEach(function (k) { if (has(facts[k])) f2[k] = facts[k]; });
-      Object.keys(a.set).forEach(function (k) { f2[k] = a.set[k]; });
-      var next = evaluate(f2, checks), d = delta(base, next);
-      out.push({ id: def.id, kind: 'add', part: def.part, label: def.label, how: def.how, level: def.level, changes: [], assumes: def.assumes, set: a.set, d30: d.d30, dLife: d.dLife, ratioFrom: d.ratioFrom, ratioTo: d.ratioTo, dScore: d.dScore, scoreTo: d.scoreTo });
-    });
+    RT.moves.forEach(function (def) { var m = single(def, 'tune', facts, checks, base); if (m) out.push(m); });
+    RT.additions.forEach(function (def) { var m = single(def, 'add', facts, checks, base); if (m) out.push(m); });
+    return out;
+  }
+  function stresses(facts, checks, base) {
+    var out = [];
+    (RT.stress || []).forEach(function (def) { var m = single(def, 'stress', facts, checks, base); if (m) out.push(m); });
     return out;
   }
   function rank(list, by) {
@@ -187,12 +220,13 @@
   function read(state) {
     state = state || { facts: {}, checks: {} };
     var base = evaluate(state.facts || {}, state.checks || {});
-    var out = { ready: base.ready, missing: base.missing, none: base.none, figures: base.figures, parts: base.parts, score: base.score, verdict: base.ready ? verdict(base.score) : null, moves: [], fixes: [], values: base.v };
+    var out = { ready: base.ready, missing: base.missing, none: base.none, figures: base.figures, parts: base.parts, score: base.score, verdict: base.ready ? verdict(base.score) : null, moves: [], stress: [], fixes: [], values: base.v };
     if (!base.ready) return out;
     out.moves = moves(state.facts || {}, state.checks || {}, base);
+    out.stress = stresses(state.facts || {}, state.checks || {}, base);
     out.fixes = fixes(base.parts, state.checks || {});
     return out;
   }
-  var api = { use: use, read: read, rank: rank, field: field, rules: function () { return RT; } };
+  var api = { use: use, read: read, whatIf: whatIf, rank: rank, field: field, rules: function () { return RT; } };
   return api;
 });

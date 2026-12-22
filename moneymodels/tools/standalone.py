@@ -25,7 +25,7 @@ def fragment():
     for f in re.findall(r'(?:href|src)="([^"#:]+\.(?:css|js))"', '\n'.join(links) + body):
         assert f in FILES, f + ' is loaded by the page but not in FILES'
     head = ['<title>' + title + '</title>',
-            '<meta name="claude:search" content="Rate my offer scores a money model out of 100 from a handful of numbers: what it costs to get a customer, the first offer, the upsell, the downsell and the continuity offer. It then ranks the moves that would add the most dollars in a month. A dark, one-screen calculator in the spirit of an offer audit or a unit-economics scorecard, built on the ideas in $100M Money Models.">',
+            '<meta name="claude:search" content="Rate my offer is a tap-only simulator for a business offer: pick a kind of business, tap the numbers for what a customer costs, the first offer, the upsell, the downsell and continuity, and it scores the model out of 100. It ranks the moves that would add the most dollars in a month, and stacks moves and stress tests into a what-if. A dark, one-screen calculator in the spirit of an offer audit or a unit-economics scorecard, built on the ideas in $100M Money Models.">',
             '<meta name="claude:viewport-fit-sides" content="cover">',
             '<meta name="mm:standalone" content="1">'] + links
     return '\n'.join(head) + '\n' + body + '\n'

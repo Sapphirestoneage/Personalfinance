@@ -93,3 +93,20 @@ is never swallowed. `tools/standalone.py` writes the page for hosting alone.
 **Stored shape.** Three new facts in `moneymodels.v1`: `hasUpsell`,
 `hasDownsell`, `hasContinuity` (`yes` or `no`). Absent means unanswered; the
 workbook ignores them. No other change.
+
+## MM-008 — The rating needs no typing, and stacks moves into a what-if
+
+**Why.** The owner does not want to type, wants to be asked what the tool is
+for and narrowed down, and wants to simulate offers and stress spending.
+
+**Decision.** `rate.html` opens with "What kind of business is it?": seven
+made-up starting points in `data/rating.json` (`starts`), loaded only on a
+tap and labelled as not benchmarks. Every box has values to tap (`picks`, a
+cost as a share of its price) and a minus and a plus (`Inputs.step`); typing
+still works. Every move and every stress test (`stress`, the same shape as a
+move) has a "Try it"; `Rate.whatIf(state, ids)` lays the ticked ones one on
+another through the same door a single move uses, and nothing is written
+until "Make these my numbers". One level of Undo (`Store.swap`).
+
+**Stored shape.** One new fact, `startKind` (the starting point picked).
+The workbook ignores it.

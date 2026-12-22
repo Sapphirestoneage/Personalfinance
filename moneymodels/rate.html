@@ -15,14 +15,16 @@
   1. READS   moneymodels.v1 in this browser (shared/store.js): the same
              facts the workbook keeps, so a number typed in either place
              is the same number. The rules in data/rating.json.
-  2. WRITES  moneymodels.v1 only: the numbers typed here, whether each
-             offer exists (hasUpsell, hasDownsell, hasContinuity), and the
-             design checks ticked.
+  2. WRITES  moneymodels.v1 only: the numbers tapped or typed here, whether
+             each offer exists (hasUpsell, hasDownsell, hasContinuity), the
+             starting point picked (startKind), and the design checks ticked.
+             A what-if is never written until "Make these my numbers".
   3. SHOWS   a score out of 100, the five parts it is made of, and every
              move the page can try, ranked by what it would be worth.
 
   LIVE-FORM: built once. #rt-form is built when the page loads and never
-  rebuilt; typing repaints only #results and the status chips (rate.js).
+  rebuilt; a tap or a keystroke repaints only #results, the values to tap
+  and the status words (rate.js).
 -->
 </head>
 <body class="slaf">
@@ -36,7 +38,7 @@
   <div class="rt-intro">
     <span class="slaf-eyebrow">Money Models</span>
     <h1>What would move the needle most?</h1>
-    <p class="rt-lede">Type what you sell and what it costs. You get a score out of 100, the five parts it is made of, and a list of moves ranked by the dollars each would add in a month.</p>
+    <p class="rt-lede">A simulator for your offer. Pick a kind of business, tap the numbers until they look like yours, and it scores the model out of 100. Then tap "Try it" on any move or stress test to see what it would do, alone or stacked together. No typing needed.</p>
     <div class="rt-actions" id="rt-actions"></div>
     <p class="rt-say" id="rt-say" role="status"></p>
   </div>
@@ -44,7 +46,9 @@
     <form class="rt-form" id="rt-form" novalidate autocomplete="off"></form>
     <section class="rt-results" id="results" aria-label="Your rating">
       <div id="rt-score"></div>
+      <div id="rt-whatif"></div>
       <div class="rt-card" id="rt-movescard" hidden><div id="rt-moves-head"></div><div id="rt-moves" class="rt-movesbody"></div></div>
+      <div id="rt-stress"></div>
       <div id="rt-parts"></div>
       <div id="rt-chart"></div>
       <div id="rt-fixes"></div>
