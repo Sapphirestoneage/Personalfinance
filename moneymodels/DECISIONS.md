@@ -74,3 +74,22 @@ recipe. Rebuild after any change to the tables; the checked-in file is the
 deliverable.
 
 **Stored shape.** None; the spreadsheet is a file, not a store.
+
+## MM-007 — Rate my offer: one screen, a score, and the moves ranked by dollars
+
+**Why.** The owner finds the workbook too much and asked for a tool that
+rates their offer and says what would move the needle most.
+
+**Decision.** `rate.html` (with `rate.js`, `rate.css`) asks for the Numbers
+band on one form, built once, and shows a score out of 100, five parts, and
+ranked moves. `engines/rate.js` is pure: every figure comes from
+`engines/model.js`; a move is the same reading with one fact changed, worth
+the change in a month's cohort (30 days, and lifetime). "Not yet" for an offer
+is an answer and counts as typed zeros; a blank is still "not yet". Rules are
+data in `data/rating.json`. `shared/inputs.js` holds what a box means for both
+pages. Both pages replace markup only when it changed, so a click after typing
+is never swallowed. `tools/standalone.py` writes the page for hosting alone.
+
+**Stored shape.** Three new facts in `moneymodels.v1`: `hasUpsell`,
+`hasDownsell`, `hasContinuity` (`yes` or `no`). Absent means unanswered; the
+workbook ignores them. No other change.

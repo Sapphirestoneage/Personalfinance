@@ -1,7 +1,7 @@
 /* ==========================================================================
    moneymodels/shared/tables.js, loads data/*.json. MM-001.
    --------------------------------------------------------------------------
-   Browser: Tables.load() -> Promise<{ levels, recipes, plays, demo }>.
+   Browser: Tables.load() -> Promise<{ levels, recipes, plays, demo, rating }>.
    Node:    Tables.loadSync() -> the same object, from disk.
    Every table carries id, version, asOf, source, confidence, confidenceNote.
    ========================================================================== */
@@ -11,7 +11,7 @@
   if (root) { root.MM = root.MM || {}; root.MM.Tables = api; }
 })(typeof self !== 'undefined' ? self : null, function () {
   'use strict';
-  var FILES = { levels: 'levels.json', recipes: 'recipes.json', plays: 'plays.json', demo: 'demo.json' };
+  var FILES = { levels: 'levels.json', recipes: 'recipes.json', plays: 'plays.json', demo: 'demo.json', rating: 'rating.json' };
   function load(base) {
     base = base || 'data/';
     var keys = Object.keys(FILES);

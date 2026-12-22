@@ -26,14 +26,16 @@ function fakeStorage(seed) {
   return { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; }, key: (i) => Object.keys(store)[i] === undefined ? null : Object.keys(store)[i], get length() { return Object.keys(store).length; }, store };
 }
 function fresh(seed) {
-  ['shared/store.js', 'engines/model.js'].forEach(m => { delete require.cache[require.resolve(A(m))]; });
+  ['shared/store.js', 'engines/model.js', 'engines/rate.js'].forEach(m => { delete require.cache[require.resolve(A(m))]; });
   const s = fakeStorage(seed);
   global.localStorage = s;
   const T = require(A('shared/tables.js')).loadSync();
   const Model = require(A('engines/model.js')).use(T);
   const Store = require(A('shared/store.js'));
   const Charts = require(A('shared/charts.js'));
-  return { s, T, Model, Store, Charts };
+  delete require.cache[require.resolve(A('engines/rate.js'))];
+  const Rate = require(A('engines/rate.js')).use(T);
+  return { s, T, Model, Store, Charts, Rate, Inputs: require(A('shared/inputs.js')) };
 }
 
 /* ======================================================================
@@ -51,7 +53,7 @@ section('A separate app (MM-001)');
   checkTrue('every require and every src/href stays inside moneymodels/', outside.length === 0, outside.join(', '));
   const theme = fs.readFileSync(path.join(ROOT, 'shared/theme.css')), copy = fs.readFileSync(A('shared/theme.css'));
   checkTrue('shared/theme.css is a byte copy of SPARKS\' (cp shared/theme.css moneymodels/shared/theme.css)', theme.equals(copy));
-  const src = ['app.js', 'shared/store.js', 'engines/model.js', 'shared/charts.js', 'shared/tables.js'].map(f => fs.readFileSync(A(f), 'utf8')).join('\n');
+  const src = ['app.js', 'rate.js', 'shared/store.js', 'shared/inputs.js', 'engines/model.js', 'engines/rate.js', 'shared/charts.js', 'shared/tables.js'].map(f => fs.readFileSync(A(f), 'utf8')).join('\n');
   checkTrue('no slaf. or coach. storage key is read or written', !/['"]slaf\./.test(src) && !/['"]coach\./.test(src));
   checkTrue('the store key is moneymodels.v1', /moneymodels\.v1/.test(fs.readFileSync(A('shared/store.js'), 'utf8')));
   checkTrue('no `|| 0` silently turns an empty value into a number', !/\|\|\s*0\b/.test(src), 'found one; empty is not zero');
@@ -63,7 +65,7 @@ section('A separate app (MM-001)');
 section('The tables');
 {
   const { T, Model } = fresh();
-  ['levels', 'recipes', 'plays', 'demo'].forEach(k => ['id', 'version', 'asOf', 'source', 'confidence', 'confidenceNote'].forEach(f => checkTrue(`data/${k}.json carries ${f}`, typeof T[k][f] === 'string' && T[k][f].length > 0)));
+  ['levels', 'recipes', 'plays', 'demo', 'rating'].forEach(k => ['id', 'version', 'asOf', 'source', 'confidence', 'confidenceNote'].forEach(f => checkTrue(`data/${k}.json carries ${f}`, typeof T[k][f] === 'string' && T[k][f].length > 0)));
   const L = T.levels.levels, R = T.recipes.recipes, P = T.plays.plays;
   check('six planets', T.levels.planets.length, 6);
   check('five bands', T.levels.bands.length, 5);
@@ -112,7 +114,7 @@ section('The tables');
   const text = JSON.stringify(T);
   checkTrue('no em dash anywhere in the tables', text.indexOf('\u2014') < 0);
   checkTrue('no "N/A" anywhere in the tables', !/\bN\/A\b/.test(text));
-  ['index.html', 'app.js', 'app.css', 'README.md', 'STATUS.md'].forEach(f => checkTrue(`no em dash in ${f}`, fs.readFileSync(A(f), 'utf8').indexOf('\u2014') < 0));
+  ['index.html', 'app.js', 'app.css', 'rate.html', 'rate.js', 'rate.css', 'README.md', 'STATUS.md'].forEach(f => checkTrue(`no em dash in ${f}`, fs.readFileSync(A(f), 'utf8').indexOf('\u2014') < 0));
   /* The demo fills everything. */
   Object.keys(keys).forEach(k => checkTrue(`demo has ${k}`, k in T.demo.facts));
   Object.keys(T.demo.facts).forEach(k => checkTrue(`demo fact ${k} is asked somewhere`, k in keys));
@@ -249,6 +251,119 @@ section('The pictures');
   checkTrue('a meter draws', /<svg /.test(Charts.meter(1.5, [{ to: 1, label: 'a', status: 'out' }, { to: 2, label: 'b', status: 'watch' }, { to: 4, label: 'c', status: 'good' }], 'ratio', Model.fmt)));
 }
 
+
+/* ======================================================================
+   The rating (MM-007): the rules, the score, the moves
+   ====================================================================== */
+section('The rating: rules');
+{
+  const { T, Model, Rate } = fresh();
+  const RT = T.rating, fields = {}; T.levels.levels.forEach(l => (l.fields || []).forEach(f => { fields[f.key] = f; }));
+  check('the part weights add to 100', RT.parts.reduce((s, p) => s + p.weight, 0), 100);
+  RT.parts.forEach(p => {
+    checkTrue(`${p.id} has measures whose weights add to 100`, p.measures.reduce((s, m) => s + m.weight, 0) === 100);
+    checkTrue(`${p.id} has at least one measure that is not optional`, p.measures.some(m => !m.optional));
+    p.measures.forEach(m => checkTrue(`${p.id}.${m.id} says what it is and has a target`, typeof m.says === 'string' && (m.id === 'design' || m.target > 0)));
+    if (p.checklist) checkTrue(`${p.id} checklist ${p.checklist} is a checklist level`, (Model.level(p.checklist) || {}).kind === 'checklist');
+    if (p.offer) checkTrue(`${p.id} names a real offer`, RT.offers.some(o => o.id === p.offer));
+  });
+  RT.core.forEach(k => checkTrue(`core fact ${k} is asked by a level`, !!fields[k]));
+  RT.offers.forEach(o => { o.keys.forEach(k => checkTrue(`${o.id} fact ${k} is asked by a level`, !!fields[k])); Object.keys(o.none).forEach(k => checkTrue(`${o.id} zero ${k} is a real fact`, !!fields[k])); checkTrue(`${o.id} zeros cover its own facts`, o.keys.every(k => k in o.none)); });
+  RT.form.forEach(sec => sec.keys.concat(sec.optional || []).forEach(k => { checkTrue(`form box ${k} is asked by a level`, !!fields[k]); checkTrue(`form box ${k} is a number`, ['cents', 'percent', 'count', 'days'].indexOf(fields[k].kind) >= 0); }));
+  const boxes = [].concat(...RT.form.map(sec => sec.keys.concat(sec.optional || [])));
+  check('no box appears twice on the form', new Set(boxes).size, boxes.length);
+  checkTrue('every fact the rating needs has a box', RT.core.concat(...RT.offers.map(o => o.keys)).every(k => boxes.indexOf(k) >= 0));
+  RT.moves.forEach(m => {
+    checkTrue(`move ${m.id} has a label, a how and a lesson that exists`, typeof m.label === 'string' && typeof m.how === 'string' && !!Model.level(m.level));
+    m.changes.forEach(c => { checkTrue(`move ${m.id} changes ${c.key}, a real fact with a short name`, !!fields[c.key] && typeof RT.names[c.key] === 'string'); checkTrue(`move ${m.id} op is add, mul or set`, ['add', 'mul', 'set'].indexOf(c.op) >= 0); });
+    (m.when || []).forEach(w => checkTrue(`move ${m.id} waits on ${w.key}, a real fact`, !!fields[w.key]));
+    if (m.needs) checkTrue(`move ${m.id} needs a real offer`, RT.offers.some(o => o.id === m.needs));
+  });
+  RT.additions.forEach(a => checkTrue(`addition ${a.id} states its assumption and its lesson exists`, typeof a.assumes === 'string' && /^Assumes /.test(a.assumes) && !!Model.level(a.level) && RT.offers.some(o => o.id === a.offer)));
+  checkTrue('verdicts run from high to low and end at 0', RT.verdicts.every((v, i) => i === 0 || v.min < RT.verdicts[i - 1].min) && RT.verdicts[RT.verdicts.length - 1].min === 0);
+  checkTrue('no em dash in the rating rules', JSON.stringify(RT).indexOf('\u2014') < 0);
+  checkTrue('Rate.field finds a box', Rate.field('upTake').kind === 'percent');
+}
+section('The rating: empty and part-filled');
+{
+  const { Rate, Store } = fresh();
+  let R = Rate.read(Store.load());
+  check('nothing typed: no score', R.ready, false); check('...and score is null, not 0', R.score, null);
+  check('...fourteen answers named as missing', R.missing.length, 14);
+  check('...no moves offered', R.moves.length, 0);
+  Store.setFact('adSpend', 300000); Store.setFact('newCustomers', 20); Store.setFact('attrPrice', 50000); Store.setFact('attrCost', 15000);
+  R = Rate.read(Store.load());
+  check('core typed, offers unanswered: still no score', R.ready, false);
+  check('...but the cost of a customer is already there', R.figures.cac, 15000);
+  check('...ten answers left', R.missing.length, 10);
+  ['hasUpsell', 'hasDownsell', 'hasContinuity'].forEach(k => Store.setFact(k, 'no'));
+  R = Rate.read(Store.load());
+  check('"not yet" three times is an answer: a score', R.ready, true);
+  check('30-day cash is the first offer alone', R.figures.cash30, 35000);
+  checkTrue('30-day ratio = 350 / 150', near(R.figures.ratio30, 2.333, 0.001));
+  check('a month of customers = 20 x 350 - 3000', R.figures.month30, 400000);
+  check('lifetime equals the first offer when nothing follows it', R.figures.ltgp, 35000);
+  check('absent offers score 0', R.parts.filter(p => p.absent).map(p => p.score).join(','), '0,0,0');
+  check('economics: ratio full, LTGP:CAC 2.33/3, margin full = 50 + 30x0.778 + 20', R.parts[0].score, 93);
+  check('attraction: covers the customer, nothing else rated', R.parts[1].score, 100);
+  check('score = 40% of 93 + 15% of 100', R.score, 52);
+  check('verdict', R.verdict.label, 'Working, with gaps');
+  const by = {}; R.moves.forEach(m => { by[m.id] = m; });
+  check('add an upsell at 2x, 30% cost share, 1 in 5: 20 x (1000 - 300) x 20%', by.addUpsell.d30, 280000);
+  check('...its assumption is stated', /^Assumes /.test(by.addUpsell.assumes), true);
+  check('add continuity: 20 x (125 - 37.5) x 40% in the month', by.addContinuity.d30, 70000);
+  check('...and ten months of it over a lifetime', by.addContinuity.dLife, 700000);
+  checkTrue('a downsell cannot be sized without an upsell, and says so', by.addDownsell.d30 === null && /follows an upsell/.test(by.addDownsell.blocked));
+  check('price up 10%: 20 x $50', by.attrPriceUp.d30, 100000);
+  check('customers 10% cheaper: $300 saved', by.cacDown.d30, 30000);
+  check('10% more buyers: 2 more x $350', by.moreBuyers.d30, 70000);
+  checkTrue('no upsell move is offered for an upsell that does not exist', !by.upTakeUp && !by.upPriceUp);
+  check('ranked by the first 30 days, the upsell leads', Rate.rank(R.moves, 'd30')[0].id, 'addUpsell');
+  check('ranked by lifetime, continuity leads', Rate.rank(R.moves, 'life')[0].id, 'addContinuity');
+  Store.setFact('attrPrice', 0);
+  R = Rate.read(Store.load());
+  checkTrue('a free first offer: additions cannot be sized, and say why', /Needs a paid first offer/.test(R.moves.find(m => m.id === 'addUpsell').blocked));
+  check('...and the ratio is below zero, not hidden', R.figures.ratio30 < 0, true);
+  Store.setFact('adSpend', 0);
+  R = Rate.read(Store.load());
+  checkTrue('free customers: no ratio to divide, but still a score', R.ready && R.figures.ratio30 === null && R.figures.freeCustomers === true);
+}
+section('The rating: the example');
+{
+  const { T, Rate, Store, Model } = fresh();
+  const st = Store.loadDemo(T.demo, T.levels.levels);
+  const R = Rate.read(st);
+  check('ready', R.ready, true);
+  checkTrue('timing is known, so the 30 days are the checked figure', R.figures.timed && near(R.figures.cash30, Model.recipe('cash30Verified', st).value, 0.01));
+  checkTrue('a month of customers = 40 x 560.9 - 6000', near(R.figures.month30, 40 * 56090 - 600000, 1));
+  checkTrue('score is high and every part has one', R.score >= 85 && R.parts.every(p => typeof p.score === 'number'));
+  const by = {}; R.moves.forEach(m => { by[m.id] = m; });
+  checkTrue('continuity at signup is worth its first month: 40 x 65.4', near(by.contAtSignup.d30, 40 * 6540, 1));
+  check('...and nothing over a lifetime (the same cash, sooner)', Math.round(by.contAtSignup.dLife), 0);
+  checkTrue('churn down a quarter is worth nothing in 30 days and the most over a lifetime', by.churnDown.d30 === 0 && Rate.rank(R.moves, 'life')[0].id === 'churnDown');
+  checkTrue('more downsell takers lose money in 30 days here: the first payment does not cover delivery', by.downTakeUp.d30 < 0 && by.downTakeUp.dLife > 0);
+  checkTrue('every move reports where it started and ended', R.moves.every(m => m.kind !== 'tune' || m.changes.every(c => c.from !== c.to)));
+  checkTrue('no "add an offer" move when every offer exists', !R.moves.some(m => m.kind === 'add'));
+  check('every check is ticked, so nothing to fix', R.fixes.length, 0);
+  Store.setCheck('U9', 'everyoneAsked', false);
+  const R2 = Rate.read(Store.load());
+  check('untick one: it is the fix', R2.fixes.map(f => f.id).join(','), 'everyoneAsked');
+  checkTrue('...and the upsell part drops', R2.parts.find(p => p.id === 'up').score < R.parts.find(p => p.id === 'up').score);
+  /* A move never writes: the store is as it was. */
+  check('reading the rating changes nothing stored', JSON.stringify(Store.load().facts), JSON.stringify(st.facts));
+}
+section('The boxes (shared/inputs.js)');
+{
+  const { Inputs } = fresh();
+  check('blank is null', Inputs.parse('cents', ''), null); check('spaces are null', Inputs.parse('percent', '  '), null);
+  check('0 is zero', Inputs.parse('cents', '0'), 0);
+  check('dollars become cents', Inputs.parse('cents', '$1,250.50'), 125050);
+  check('a percent keeps its number', Inputs.parse('percent', '25%'), 25);
+  check('a count rounds', Inputs.parse('count', '40.4'), 40);
+  check('words are null', Inputs.parse('cents', 'abc'), null);
+  check('cents show as dollars', Inputs.show('cents', 125050), '1,250.50'); check('nothing shows as nothing', Inputs.show('cents', undefined), '');
+}
+
 /* ======================================================================
    The page: CSP, scripts, markup
    ====================================================================== */
@@ -256,10 +371,16 @@ section('The page');
 {
   const html = fs.readFileSync(A('index.html'), 'utf8');
   checkTrue('index.html has a CSP with no inline scripts', /Content-Security-Policy/.test(html) && /script-src 'self';/.test(html) && !/<script>[^<]/.test(html));
-  checkTrue('index.html loads the five modules in order', /tables\.js[\s\S]*store\.js[\s\S]*model\.js[\s\S]*charts\.js[\s\S]*app\.js/.test(html));
+  checkTrue('index.html loads its modules in order', /tables\.js[\s\S]*store\.js[\s\S]*inputs\.js[\s\S]*model\.js[\s\S]*charts\.js[\s\S]*app\.js/.test(html));
   checkTrue('index.html has the five views', ['view-sky', 'view-planet', 'view-kpis', 'view-plays', 'view-model'].every(id => html.indexOf('id="' + id + '"') >= 0));
   checkTrue('the level panel is marked LIVE-FORM', /LIVE-FORM/.test(html) && /LIVE-FORM/.test(fs.readFileSync(A('app.js'), 'utf8')));
   checkTrue('the page says nothing leaves the browser', /stays in this browser/.test(html));
+  const rate = fs.readFileSync(A('rate.html'), 'utf8');
+  checkTrue('rate.html has a CSP with no inline scripts', /Content-Security-Policy/.test(rate) && /script-src 'self';/.test(rate) && !/<script>[^<]/.test(rate));
+  checkTrue('rate.html loads its modules in order', /tables\.js[\s\S]*store\.js[\s\S]*inputs\.js[\s\S]*model\.js[\s\S]*engines\/rate\.js[\s\S]*charts\.js[\s\S]*"rate\.js"/.test(rate));
+  checkTrue('rate.html form is marked LIVE-FORM: built once', /LIVE-FORM: built once/.test(rate));
+  checkTrue('rate.js never asks with a dialog', !/\b(confirm|alert|prompt)\(/.test(fs.readFileSync(A('rate.js'), 'utf8')));
+  checkTrue('the workbook links to the rating page', /href="rate\.html"/.test(html));
   checkTrue('the tests are in CI', /node moneymodels\/test\/run\.js/.test(fs.readFileSync(path.join(ROOT, '.github/workflows/test.yml'), 'utf8')));
   const dec = fs.readFileSync(A('DECISIONS.md'), 'utf8'), nums = (dec.match(/^## MM-(\d{3})/gm) || []).map(m => Number(m.slice(6)));
   checkTrue('the decision log counts MM-001 upward without a gap', nums.length > 0 && nums.every((n, i) => n === i + 1), nums.join(','));

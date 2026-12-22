@@ -19,21 +19,8 @@
   function fmt(v, u, s) { return Model.fmt(v, u, s); }
   function levelHref(lv) { return '#planet/' + lv.planet + '/' + lv.id; }
 
-  /* ---- Reading and writing a box ---------------------------------------------- */
-  function parseNumber(kind, raw) {
-    var s = String(raw || '').replace(/[$,%\s]/g, '');
-    if (s === '' || s === '-' || s === '.') return null;
-    var x = Number(s); if (!isFinite(x)) return null;
-    if (kind === 'cents') return Math.round(x * 100);
-    if (kind === 'count' || kind === 'days') return Math.round(x);
-    return Math.round(x * 100) / 100;
-  }
-  function showNumber(kind, v) {
-    if (v === null || v === undefined) return '';
-    if (kind === 'cents') return (v / 100).toLocaleString('en-US', { minimumFractionDigits: v % 100 ? 2 : 0, maximumFractionDigits: 2 });
-    return String(v);
-  }
-  var AFFIX = { cents: ['$', ''], percent: ['', '%'], count: ['', ''], days: ['', 'days'] };
+  /* ---- Reading and writing a box: shared/inputs.js --------------------------- */
+  var parseNumber = MM.Inputs.parse, showNumber = MM.Inputs.show, AFFIX = MM.Inputs.AFFIX;
 
   /* ---- Routing ------------------------------------------------------------------- */
   function route() {
@@ -109,13 +96,20 @@
     el('pl-lede').textContent = p.blurb + ' ' + p.done + ' of ' + p.total + ' levels done.';
     if (!openLevel) { var first = null; p.bands.some(function (b) { return b.rows.some(function (r) { if (r.state !== 'done') { first = r.level.id; return true; } return false; }); }); openLevel = first || p.bands[0].rows[0].level.id; }
     var bands = Model.bandList();
-    el('pl-bands').innerHTML = p.bands.map(function (b) {
+    var bandsHtml = p.bands.map(function (b) {
       var meta = bands[b.band - 1];
       return '<div class="mm-band"><div class="mm-band-head"><b>' + esc('Band ' + b.band + ': ' + b.name) + '</b><span class="n">' + esc(b.done + ' of ' + b.rows.length) + '</span><span class="state' + (b.cleared ? ' is-clear' : '') + '">' + (b.cleared ? 'cleared' : '') + '</span></div><p class="why">' + esc(meta.meaning) + '.</p><ul class="mm-levels">'
         + b.rows.map(function (r) { return '<li><button type="button" class="mm-lv' + (r.state === 'done' ? ' is-done' : '') + (r.level.id === openLevel ? ' is-open' : '') + '" data-level="' + esc(r.level.id) + '" aria-expanded="' + (r.level.id === openLevel) + '"><span class="tag">' + esc(r.level.level) + '</span><span class="what">' + esc(r.level.title) + '</span><span class="mark' + (r.state === 'done' ? ' is-done' : '') + '">' + (r.state === 'done' ? 'done' : r.state === 'part' ? 'part' : T.levels.tags[r.level.tag]) + '</span></button></li>'; }).join('')
         + '</ul></div>';
     }).join('');
-    el('pl-bands').querySelectorAll('.mm-lv').forEach(function (b) { b.onclick = function () { location.hash = '#planet/' + openPlanet + '/' + b.getAttribute('data-level'); }; });
+    /* Replace the list only when it changed: a box that loses focus to a click
+       repaints first, and a rebuilt button would swallow that click. */
+    var bandsHost = el('pl-bands');
+    if (bandsHost.__html !== bandsHtml) {
+      bandsHost.innerHTML = bandsHtml; bandsHost.__html = bandsHtml;
+      bandsHost.querySelectorAll('.mm-lv').forEach(function (b) { b.onclick = function () { location.hash = '#planet/' + b.closest('[data-planet-host]').getAttribute('data-planet-host') + '/' + b.getAttribute('data-level'); }; });
+    }
+    bandsHost.setAttribute('data-planet-host', openPlanet);
     if (fresh || builtLevel !== openLevel) {
       buildLevel(st, Model.level(openLevel));
       /* On a phone the panel sits under the list: bring it up when a level is tapped. */
@@ -168,7 +162,7 @@
     ex.querySelectorAll('input[data-kind]').forEach(function (inp) {
       var k = inp.getAttribute('data-key'), kind = inp.getAttribute('data-kind');
       inp.oninput = function () { clearTimeout(timers[k]); timers[k] = setTimeout(function () { Store.setFact(k, parseNumber(kind, inp.value)); paintAround(); }, 350); };
-      inp.onchange = function () { clearTimeout(timers[k]); var v = parseNumber(kind, inp.value); Store.setFact(k, v); inp.value = showNumber(kind, v); paintAround(); };
+      inp.onchange = function () { clearTimeout(timers[k]); var v = parseNumber(kind, inp.value), was = Store.load().facts[k]; inp.value = showNumber(kind, v); if ((was === undefined ? null : was) === v) return; Store.setFact(k, v); paintAround(); };
     });
     ex.querySelectorAll('.mm-clear').forEach(function (b) { b.onclick = function () { var k = b.getAttribute('data-clear'); Store.setFact(k, null); var inp = ex.querySelector('input[data-key="' + k + '"]'); if (inp) inp.value = ''; paintAround(); }; });
   }

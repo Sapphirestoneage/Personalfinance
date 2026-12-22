@@ -36,7 +36,11 @@ next). A planet moves out an orbit for every band it finishes.
 
 | Path | What it is |
 |---|---|
-| `index.html`, `app.js`, `app.css` | The one page: the Sky, a planet, the figures, the plays, your model |
+| `rate.html`, `rate.js`, `rate.css` | Rate my offer: one screen that scores the model out of 100 and ranks the moves by the dollars each would add |
+| `engines/rate.js`, `data/rating.json` | The rating (pure) and its rules: parts, targets, weights, verdicts, the moves it tries |
+| `shared/inputs.js` | What a typed box means, shared by both pages |
+| `tools/standalone.py` | Writes `rate.html` as a fragment for hosting on its own |
+| `index.html`, `app.js`, `app.css` | The workbook: the Sky, a planet, the figures, the plays, your model |
 | `engines/model.js` | Every reading (pure): level states, planets, recipes, plays, next up |
 | `shared/store.js` | `moneymodels.v1` in localStorage: facts, quiz answers, ticked boxes; save and load a file |
 | `shared/charts.js` | Every picture as SVG: the Sky, the 30-day waterfall, the funnel, payback, growth, retention, the radar, meters |
@@ -50,6 +54,20 @@ next). A planet moves out an orbit for every band it finishes.
 | `Money-Models-Sheet.csv`, `tools/gsheet.py` | A one-tab edition for Google Sheets: every input, the dashboard formulas and the plays' status; Drive converts the CSV into a Sheet with the formulas live |
 | `test/run.js` | This app's tests (`node moneymodels/test/run.js`, also in CI) |
 | `DECISIONS.md`, `STATUS.md` | This lane's log (`MM-###`) and where it stands |
+
+## Rate my offer
+
+`rate.html` is the quick way in: a handful of numbers (what a customer costs,
+the first offer, and for the upsell, downsell and continuity either their
+numbers or "Not yet"), and it returns a score out of 100, the five parts the
+score is made of, and every move it can try, ranked by what a month of
+customers would add in the first 30 days or over a lifetime. A move is scored
+by running the same reading again with one thing changed, so the dollars are
+arithmetic on the numbers typed, not a forecast. An offer that does not exist
+is sized on a stated assumption until real numbers replace it. It shares
+`moneymodels.v1` with the workbook: a number typed in either place is the same
+number. The rules are data (`data/rating.json`); the thresholds are the book's,
+the other targets and weights are this app's and say so.
 
 ## The spreadsheet
 

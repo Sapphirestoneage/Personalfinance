@@ -16,12 +16,15 @@
   'use strict';
   var KEY = 'moneymodels.v1';
   var listeners = [];
-  function storage() { return (typeof localStorage !== 'undefined') ? localStorage : null; }
+  /* Some frames refuse storage outright (a private window, a preview): the
+     page must still draw, so every touch is guarded and a refusal reads as empty. */
+  function storage() { try { return (typeof localStorage !== 'undefined') ? localStorage : null; } catch (e) { return null; } }
+  var memory = null;
   function blank() { return { version: 1, facts: {}, quizzes: {}, checks: {}, updated: null }; }
   function load() {
-    var s = storage(); if (!s) return blank();
+    var s = storage(); if (!s) return memory ? JSON.parse(memory) : blank();
     try {
-      var raw = s.getItem(KEY); if (!raw) return blank();
+      var raw = s.getItem(KEY); if (!raw) return memory ? JSON.parse(memory) : blank();
       var o = JSON.parse(raw);
       if (!o || o.version !== 1) return blank();
       return { version: 1, facts: o.facts || {}, quizzes: o.quizzes || {}, checks: o.checks || {}, updated: o.updated || null };
@@ -29,7 +32,8 @@
   }
   function save(state) {
     state.updated = new Date().toISOString();
-    var s = storage(); if (s) s.setItem(KEY, JSON.stringify(state));
+    memory = JSON.stringify(state);
+    var s = storage(); if (s) { try { s.setItem(KEY, memory); } catch (e) { /* kept in memory for this visit */ } }
     listeners.forEach(function (fn) { fn(state); });
     return state;
   }
@@ -54,7 +58,7 @@
     if (!Object.keys(st.checks[levelId]).length) delete st.checks[levelId];
     return save(st);
   }
-  function reset() { var s = storage(); if (s) s.removeItem(KEY); var st = blank(); listeners.forEach(function (fn) { fn(st); }); return st; }
+  function reset() { memory = null; var s = storage(); if (s) { try { s.removeItem(KEY); } catch (e) { /* nothing stored */ } } var st = blank(); listeners.forEach(function (fn) { fn(st); }); return st; }
 
   /* The example numbers: every fact, every quiz answered right, every box ticked. */
   function loadDemo(demo, levels) {

@@ -12,6 +12,7 @@
      Charts.HUES                          { id: hex }
      Charts.sky(planets, sun)             six planets on five orbits
      Charts.ring(done, total, hue)        one small progress ring
+     Charts.score(value, status)          the rating: one big ring, the number inside
      Charts.waterfall(spec)               the 30-day cash offer by offer
      Charts.stack(spec)                   one bar in parts
      Charts.funnel(spec)                  rows narrowing down
@@ -69,6 +70,17 @@
   function ring(done, total, hueId) {
     var r = 15, c = 2 * Math.PI * r, f = total ? done / total : 0;
     return '<svg class="mm-ring" viewBox="0 0 40 40" role="img" aria-label="' + esc(done + ' of ' + total) + '"><circle cx="20" cy="20" r="' + r + '" fill="none" stroke="' + INK.grid + '" stroke-width="5"/><circle cx="20" cy="20" r="' + r + '" fill="none" stroke="' + (HUES[hueId] || hue(0)) + '" stroke-width="5" stroke-linecap="round" stroke-dasharray="' + (c * f).toFixed(1) + ' ' + c.toFixed(1) + '" transform="rotate(-90 20 20)"/></svg>';
+  }
+
+  /* ---- The score: one ring, the number inside. Status colour by band, with the
+     number and the verdict beside it carrying the same meaning in words. */
+  function score(value, status) {
+    var r = 52, c = 2 * Math.PI * r, f = typeof value === 'number' ? Math.max(0, Math.min(1, value / 100)) : 0;
+    var body = '<circle cx="64" cy="64" r="' + r + '" fill="none" stroke="' + INK.grid + '" stroke-width="10"/>';
+    if (typeof value === 'number') body += '<circle cx="64" cy="64" r="' + r + '" fill="none" stroke="' + (STATUS[status] || HUES.blue) + '" stroke-width="10" stroke-linecap="round" stroke-dasharray="' + (c * f).toFixed(1) + ' ' + c.toFixed(1) + '" transform="rotate(-90 64 64)"/>';
+    body += text(64, typeof value === 'number' ? 72 : 69, typeof value === 'number' ? String(value) : 'not yet', { anchor: 'middle', fill: INK.text, size: typeof value === 'number' ? 34 : 14, weight: 700, tabular: true });
+    if (typeof value === 'number') body += text(64, 90, 'of 100', { anchor: 'middle', fill: INK.faint, size: 10 });
+    return '<svg class="mm-score" viewBox="0 0 128 128" role="img" aria-label="' + esc(typeof value === 'number' ? 'Score ' + value + ' of 100' : 'No score yet') + '" ' + FONT + '>' + body + '</svg>';
   }
 
   /* ---- Waterfall: the 30-day cash offer by offer against the cost of a customer */
@@ -212,5 +224,5 @@
     if (!spec || !spec.chart) return '';
     return ({ waterfall: waterfall, stack: stack, funnel: funnel, line: line, lines: lines, bars: bars, radar: radar })[spec.chart](spec, fmt);
   }
-  return { HUES: HUES, ORDER: ORDER, sky: sky, ring: ring, waterfall: waterfall, stack: stack, funnel: funnel, line: line, lines: lines, bars: bars, radar: radar, meter: meter, table: table, draw: draw };
+  return { HUES: HUES, ORDER: ORDER, sky: sky, ring: ring, score: score, waterfall: waterfall, stack: stack, funnel: funnel, line: line, lines: lines, bars: bars, radar: radar, meter: meter, table: table, draw: draw };
 });

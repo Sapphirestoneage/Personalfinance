@@ -1,0 +1,624 @@
+{
+  "id": "moneymodels_rating",
+  "version": "1.0",
+  "asOf": "2026-12-22",
+  "source": "How the Rate my offer page scores a money model and which moves it tries. The thresholds (pay a customer back in 30 days, twice over to self-fund, lifetime gross profit three times the cost of a customer) are the rules of thumb in Alex Hormozi's $100M Money Models. The other targets, the weights and the size of each move are this app's own choices, stated here so they can be argued with and changed.",
+  "confidence": "convention",
+  "confidenceNote": "A score is a reading aid, not a finding. The dollar figure beside a move is arithmetic on the numbers typed: it says what the move would be worth if it worked, not whether it will. The three 'add an offer' moves run on stated assumptions because no price exists yet; they are illustrations until real numbers replace them.",
+  "note": "Read by moneymodels/engines/rate.js. A measure scores value / target, capped at 1 (lowerIsBetter: target / value). A part's score is the weighted mean of the measures it can compute; an optional measure that is missing drops out and the rest are reweighted. An offer flagged 'no' scores 0 and its numbers count as typed zeros. Money in cents, percents as whole numbers.",
+  "core": [
+    "adSpend",
+    "newCustomers",
+    "attrPrice",
+    "attrCost"
+  ],
+  "offers": [
+    {
+      "id": "up",
+      "label": "upsell",
+      "flag": "hasUpsell",
+      "keys": [
+        "upPrice",
+        "upCost",
+        "upTake"
+      ],
+      "none": {
+        "upPrice": 0,
+        "upCost": 0,
+        "upTake": 0,
+        "upWhen": 0
+      }
+    },
+    {
+      "id": "down",
+      "label": "downsell",
+      "flag": "hasDownsell",
+      "keys": [
+        "downPrice",
+        "downCost",
+        "downTake"
+      ],
+      "none": {
+        "downPrice": 0,
+        "downCost": 0,
+        "downTake": 0,
+        "planFirstShare": 100
+      }
+    },
+    {
+      "id": "cont",
+      "label": "continuity offer",
+      "flag": "hasContinuity",
+      "keys": [
+        "contPrice",
+        "contCost",
+        "contJoin",
+        "churn"
+      ],
+      "none": {
+        "contPrice": 0,
+        "contCost": 0,
+        "contJoin": 0,
+        "churn": 100,
+        "contFirstDays": 0
+      }
+    }
+  ],
+  "form": [
+    {
+      "id": "get",
+      "title": "Getting customers",
+      "lede": "What you spent last month to get customers, and how many you got.",
+      "keys": [
+        "adSpend",
+        "newCustomers"
+      ],
+      "optional": [
+        "attrConversion"
+      ]
+    },
+    {
+      "id": "attr",
+      "title": "The first offer",
+      "lede": "What a stranger buys first. Type 0 for the price if it is free.",
+      "keys": [
+        "attrPrice",
+        "attrCost"
+      ]
+    },
+    {
+      "id": "up",
+      "title": "The upsell",
+      "lede": "The bigger yes you ask for right after the first one.",
+      "offer": "up",
+      "keys": [
+        "upPrice",
+        "upCost",
+        "upTake"
+      ]
+    },
+    {
+      "id": "down",
+      "title": "The downsell",
+      "lede": "The smaller yes you offer when they say no to the upsell.",
+      "offer": "down",
+      "keys": [
+        "downPrice",
+        "downCost",
+        "downTake"
+      ]
+    },
+    {
+      "id": "cont",
+      "title": "Continuity",
+      "lede": "What they keep paying for: a membership, a subscription, a retainer.",
+      "offer": "cont",
+      "keys": [
+        "contPrice",
+        "contCost",
+        "contJoin",
+        "churn"
+      ]
+    },
+    {
+      "id": "time",
+      "title": "Timing",
+      "lede": "Optional. When each payment lands decides whether it counts inside the 30 days. Leave blank and the rating assumes everything lands in the first month.",
+      "keys": [],
+      "optional": [
+        "upWhen",
+        "planFirstShare",
+        "contFirstDays"
+      ]
+    }
+  ],
+  "parts": [
+    {
+      "id": "econ",
+      "label": "The economics",
+      "weight": 40,
+      "measures": [
+        {
+          "id": "ratio30",
+          "label": "30-day ratio",
+          "target": 2,
+          "weight": 50,
+          "unit": "ratio",
+          "says": "Gross profit collected in the first 30 days, against the cost of the customer. 2x means each customer pays for the next."
+        },
+        {
+          "id": "ltgpCac",
+          "label": "LTGP to CAC",
+          "target": 3,
+          "weight": 30,
+          "unit": "ratio",
+          "says": "Lifetime gross profit against the cost of the customer. The book wants 3x or more."
+        },
+        {
+          "id": "margin30",
+          "label": "Margin on the first month",
+          "target": 50,
+          "weight": 20,
+          "unit": "percent",
+          "says": "The share of first-month cash you keep after delivering."
+        }
+      ]
+    },
+    {
+      "id": "attr",
+      "label": "Attraction",
+      "weight": 15,
+      "checklist": "A9",
+      "measures": [
+        {
+          "id": "coversCac",
+          "label": "First offer covers the customer",
+          "target": 1,
+          "weight": 45,
+          "unit": "ratio",
+          "says": "The first offer's gross profit against the cost of the customer. At 1x the customer is free."
+        },
+        {
+          "id": "attrConversion",
+          "label": "Leads who buy",
+          "target": 20,
+          "weight": 25,
+          "unit": "percent",
+          "optional": true,
+          "says": "The share of leads who take the first offer."
+        },
+        {
+          "id": "design",
+          "label": "The offer itself",
+          "weight": 30,
+          "optional": true,
+          "says": "How many of the design checks are true."
+        }
+      ]
+    },
+    {
+      "id": "up",
+      "label": "Upsell",
+      "weight": 15,
+      "offer": "up",
+      "checklist": "U9",
+      "measures": [
+        {
+          "id": "upTake",
+          "label": "Customers who take it",
+          "target": 30,
+          "weight": 40,
+          "unit": "percent",
+          "says": "Of those asked."
+        },
+        {
+          "id": "stepUp",
+          "label": "Size against the first offer",
+          "target": 2,
+          "weight": 30,
+          "unit": "ratio",
+          "says": "The upsell's price over the first offer's. A real step up is twice or more."
+        },
+        {
+          "id": "design",
+          "label": "The offer itself",
+          "weight": 30,
+          "optional": true,
+          "says": "How many of the design checks are true."
+        }
+      ]
+    },
+    {
+      "id": "down",
+      "label": "Downsell",
+      "weight": 15,
+      "offer": "down",
+      "checklist": "D9",
+      "measures": [
+        {
+          "id": "downTake",
+          "label": "Nos who take it",
+          "target": 30,
+          "weight": 60,
+          "unit": "percent",
+          "says": "Of those who said no to the upsell."
+        },
+        {
+          "id": "design",
+          "label": "The offer itself",
+          "weight": 40,
+          "optional": true,
+          "says": "How many of the design checks are true."
+        }
+      ]
+    },
+    {
+      "id": "cont",
+      "label": "Continuity",
+      "weight": 15,
+      "offer": "cont",
+      "checklist": "C9",
+      "measures": [
+        {
+          "id": "contJoin",
+          "label": "Customers who join",
+          "target": 60,
+          "weight": 35,
+          "unit": "percent",
+          "says": "Of those who finish the earlier offers."
+        },
+        {
+          "id": "churn",
+          "label": "Monthly churn",
+          "target": 5,
+          "weight": 35,
+          "unit": "percent",
+          "lowerIsBetter": true,
+          "says": "Members who leave each month. 5% or under is strong."
+        },
+        {
+          "id": "design",
+          "label": "The offer itself",
+          "weight": 30,
+          "optional": true,
+          "says": "How many of the design checks are true."
+        }
+      ]
+    }
+  ],
+  "verdicts": [
+    {
+      "min": 85,
+      "label": "A self-funding machine",
+      "says": "Every part is pulling. Protect it, measure it monthly, and raise capacity."
+    },
+    {
+      "min": 70,
+      "label": "Strong, with one soft spot",
+      "says": "The model pays for itself. The top move below is the soft spot."
+    },
+    {
+      "min": 50,
+      "label": "Working, with gaps",
+      "says": "Customers pay you back, but offers are missing or weak. The list below is in order of dollars."
+    },
+    {
+      "min": 30,
+      "label": "Leaking",
+      "says": "Most of the money a customer could pay you is never asked for. Start with the first move."
+    },
+    {
+      "min": 0,
+      "label": "Not paying back yet",
+      "says": "A customer costs more than they return in the first month. Fix the top move before spending more on ads."
+    }
+  ],
+  "moves": [
+    {
+      "id": "upTakeUp",
+      "part": "up",
+      "needs": "up",
+      "label": "Get more customers to take the upsell",
+      "how": "Ask every customer, in one sentence, right after the first yes. Most upsell problems are that nobody asked.",
+      "level": "U3",
+      "changes": [
+        {
+          "key": "upTake",
+          "op": "add",
+          "value": 5,
+          "max": 100
+        }
+      ]
+    },
+    {
+      "id": "upPriceUp",
+      "part": "up",
+      "needs": "up",
+      "label": "Raise the upsell's price 10%",
+      "how": "Show a bigger option first so this one looks reasonable, then watch the take rate for one run.",
+      "level": "U14",
+      "changes": [
+        {
+          "key": "upPrice",
+          "op": "mul",
+          "value": 1.1
+        }
+      ]
+    },
+    {
+      "id": "attrPriceUp",
+      "part": "attr",
+      "label": "Raise the first offer's price 10%",
+      "how": "Make the promise more specific and add a bonus that costs you little, then test the higher price for one run.",
+      "level": "A15",
+      "changes": [
+        {
+          "key": "attrPrice",
+          "op": "mul",
+          "value": 1.1
+        }
+      ],
+      "when": [
+        {
+          "key": "attrPrice",
+          "op": ">",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "attrCostDown",
+      "part": "attr",
+      "label": "Cut the cost to deliver the first offer 10%",
+      "how": "Remove the parts that cost you most and the customer least. Keep the result.",
+      "level": "A15",
+      "changes": [
+        {
+          "key": "attrCost",
+          "op": "mul",
+          "value": 0.9
+        }
+      ],
+      "when": [
+        {
+          "key": "attrCost",
+          "op": ">",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "cacDown",
+      "part": "econ",
+      "label": "Get customers 10% cheaper",
+      "how": "Same customers for a tenth less spend: cut the worst channel, or stack a giveaway on the offer.",
+      "level": "A2",
+      "changes": [
+        {
+          "key": "adSpend",
+          "op": "mul",
+          "value": 0.9
+        }
+      ],
+      "when": [
+        {
+          "key": "adSpend",
+          "op": ">",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "moreBuyers",
+      "part": "attr",
+      "label": "Turn 10% more leads into customers",
+      "how": "Same spend, a tenth more buyers: a clearer result, a real deadline, a believable reason it is cheap.",
+      "level": "A3",
+      "changes": [
+        {
+          "key": "newCustomers",
+          "op": "mul",
+          "value": 1.1
+        }
+      ]
+    },
+    {
+      "id": "downTakeUp",
+      "part": "down",
+      "needs": "down",
+      "label": "Get more of the nos to take the downsell",
+      "how": "Offer it to every no, terms before price: the same thing in payments first.",
+      "level": "D1",
+      "changes": [
+        {
+          "key": "downTake",
+          "op": "add",
+          "value": 10,
+          "max": 100
+        }
+      ]
+    },
+    {
+      "id": "contJoinUp",
+      "part": "cont",
+      "needs": "cont",
+      "label": "Get more customers onto continuity",
+      "how": "Make the ongoing plan the default purchase and give a reason to join today.",
+      "level": "C2",
+      "changes": [
+        {
+          "key": "contJoin",
+          "op": "add",
+          "value": 10,
+          "max": 100
+        }
+      ]
+    },
+    {
+      "id": "churnDown",
+      "part": "cont",
+      "needs": "cont",
+      "label": "Lose a quarter fewer members each month",
+      "how": "Get them a visible win in month one, and give them something to wait for in months two and three.",
+      "level": "C3",
+      "changes": [
+        {
+          "key": "churn",
+          "op": "mul",
+          "value": 0.75
+        }
+      ],
+      "when": [
+        {
+          "key": "churn",
+          "op": ">",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "contPriceUp",
+      "part": "cont",
+      "needs": "cont",
+      "label": "Raise the continuity price 10%",
+      "how": "Raise it for new members only and lock the old price for those who stay.",
+      "level": "C14",
+      "changes": [
+        {
+          "key": "contPrice",
+          "op": "mul",
+          "value": 1.1
+        }
+      ]
+    },
+    {
+      "id": "contAtSignup",
+      "part": "cont",
+      "needs": "cont",
+      "label": "Charge continuity's first month at signup",
+      "how": "Bill the first month the day they join, even if the plan starts later. It moves that cash inside the 30 days.",
+      "level": "C10",
+      "changes": [
+        {
+          "key": "contFirstDays",
+          "op": "set",
+          "value": 0
+        }
+      ],
+      "when": [
+        {
+          "key": "contFirstDays",
+          "op": ">",
+          "value": 30
+        }
+      ]
+    },
+    {
+      "id": "upSooner",
+      "part": "up",
+      "needs": "up",
+      "label": "Offer the upsell inside the first month",
+      "how": "Ask at the checkout or at the first win, not after the programme ends.",
+      "level": "U10",
+      "changes": [
+        {
+          "key": "upWhen",
+          "op": "set",
+          "value": 0
+        }
+      ],
+      "when": [
+        {
+          "key": "upWhen",
+          "op": ">",
+          "value": 30
+        }
+      ]
+    },
+    {
+      "id": "planFirstUp",
+      "part": "down",
+      "needs": "down",
+      "label": "Take a bigger first payment on plans",
+      "how": "Make the first payment the largest. Only the first one lands inside the 30 days.",
+      "level": "D10",
+      "changes": [
+        {
+          "key": "planFirstShare",
+          "op": "add",
+          "value": 20,
+          "max": 100
+        }
+      ],
+      "when": [
+        {
+          "key": "planFirstShare",
+          "op": "<",
+          "value": 100
+        }
+      ]
+    }
+  ],
+  "additions": [
+    {
+      "id": "addUpsell",
+      "part": "up",
+      "offer": "up",
+      "label": "Add an upsell",
+      "how": "Build the next thing a customer needs to get the result faster, and ask for it right after the first yes.",
+      "level": "U1",
+      "assume": {
+        "priceOf": "attrPrice",
+        "priceTimes": 2,
+        "take": 20
+      },
+      "assumes": "Assumes an upsell at twice the first offer's price, costing the same share to deliver, taken by 1 in 5."
+    },
+    {
+      "id": "addDownsell",
+      "part": "down",
+      "offer": "down",
+      "requires": "up",
+      "label": "Add a downsell",
+      "how": "When they say no to the upsell, offer the same promise in a lighter form or on a payment plan.",
+      "level": "D1",
+      "assume": {
+        "priceOf": "upPrice",
+        "priceTimes": 0.4,
+        "take": 30
+      },
+      "assumes": "Assumes a downsell at 40% of the upsell's price, costing the same share to deliver, taken by 3 in 10 of the nos."
+    },
+    {
+      "id": "addContinuity",
+      "part": "cont",
+      "offer": "cont",
+      "label": "Add a continuity offer",
+      "how": "Give customers something to keep paying for, and make it the default purchase.",
+      "level": "C1",
+      "assume": {
+        "priceOf": "attrPrice",
+        "priceTimes": 0.25,
+        "join": 40,
+        "churn": 10
+      },
+      "assumes": "Assumes a monthly plan at a quarter of the first offer's price, costing the same share to deliver, joined by 4 in 10, with 10% leaving each month."
+    }
+  ],
+  "defaultCostShare": 30,
+  "names": {
+    "upTake": "Upsell take rate",
+    "upPrice": "Upsell price",
+    "attrPrice": "First offer price",
+    "attrCost": "First offer delivery cost",
+    "adSpend": "Spend on getting customers",
+    "newCustomers": "New customers a month",
+    "downTake": "Downsell take rate",
+    "contJoin": "Continuity join rate",
+    "churn": "Monthly churn",
+    "contPrice": "Continuity price",
+    "contFirstDays": "Days to the first continuity charge",
+    "upWhen": "Days to the upsell",
+    "planFirstShare": "First payment's share of the plan"
+  }
+}

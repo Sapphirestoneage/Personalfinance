@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'"/>
+<meta name="robots" content="noindex"/>
+<title>Rate my offer</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml"/>
+<link rel="stylesheet" href="shared/theme.css"/>
+<link rel="stylesheet" href="rate.css"/>
+<!--
+  RATE MY OFFER, one screen (MM-007; moneymodels/README.md).
+
+  1. READS   moneymodels.v1 in this browser (shared/store.js): the same
+             facts the workbook keeps, so a number typed in either place
+             is the same number. The rules in data/rating.json.
+  2. WRITES  moneymodels.v1 only: the numbers typed here, whether each
+             offer exists (hasUpsell, hasDownsell, hasContinuity), and the
+             design checks ticked.
+  3. SHOWS   a score out of 100, the five parts it is made of, and every
+             move the page can try, ranked by what it would be worth.
+
+  LIVE-FORM: built once. #rt-form is built when the page loads and never
+  rebuilt; typing repaints only #results and the status chips (rate.js).
+-->
+</head>
+<body class="slaf">
+<!-- page -->
+<a class="rt-skip" href="#results">Skip to your rating</a>
+<header class="rt-head">
+  <span class="rt-wordmark">Rate my offer</span>
+  <a class="rt-headlink" id="rt-workbook" href="index.html">The full workbook</a>
+</header>
+<main class="rt" id="main">
+  <div class="rt-intro">
+    <span class="slaf-eyebrow">Money Models</span>
+    <h1>What would move the needle most?</h1>
+    <p class="rt-lede">Type what you sell and what it costs. You get a score out of 100, the five parts it is made of, and a list of moves ranked by the dollars each would add in a month.</p>
+    <div class="rt-actions" id="rt-actions"></div>
+    <p class="rt-say" id="rt-say" role="status"></p>
+  </div>
+  <div class="rt-grid">
+    <form class="rt-form" id="rt-form" novalidate autocomplete="off"></form>
+    <section class="rt-results" id="results" aria-label="Your rating">
+      <div id="rt-score"></div>
+      <div class="rt-card" id="rt-movescard" hidden><div id="rt-moves-head"></div><div id="rt-moves" class="rt-movesbody"></div></div>
+      <div id="rt-parts"></div>
+      <div id="rt-chart"></div>
+      <div id="rt-fixes"></div>
+      <div id="rt-how"></div>
+    </section>
+  </div>
+  <p class="rt-foot">A reading aid, not business advice. The score uses the rules of thumb in $100M Money Models and this tool's own targets; the dollars beside a move are arithmetic on the numbers you typed, not a forecast. Everything stays in this browser.</p>
+</main>
+<a class="rt-bar" id="rt-bar" href="#results" hidden></a>
+<script src="shared/tables.js"></script>
+<script src="shared/store.js"></script>
+<script src="shared/inputs.js"></script>
+<script src="engines/model.js"></script>
+<script src="engines/rate.js"></script>
+<script src="shared/charts.js"></script>
+<script src="rate.js"></script>
+<!-- /page -->
+</body>
+</html>
